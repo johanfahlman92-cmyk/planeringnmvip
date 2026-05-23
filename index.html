@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verkstadsplanering</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg:       #0f1117;
+  --bg2:      #161820;
+  --bg3:      #1d1f2a;
+  --bg4:      #252838;
+  --line:     rgba(255,255,255,0.07);
+  --line2:    rgba(255,255,255,0.13);
+  --txt:      #e8e9f0;
+  --txt2:     #8b8fa8;
+  --txt3:     #555870;
+  --accent:   #4f8ef7;
+  --accent2:  #7b5ea7;
+  --green:    #3ecf8e;
+  --amber:    #f6a623;
+  --red:      #e05252;
+  --cyan:     #38bdf8;
+  --rad:      6px;
+  --rad-lg:   10px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; }
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--txt);
+  height: 100%;
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ─── LAYOUT ─── */
+.shell { display: flex; height: 100vh; overflow: hidden; }
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background: var(--bg2);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow-y: auto;
+}
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.topbar {
+  height: 52px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.content { flex: 1; overflow-y: auto; padding: 20px; }
+
+/* ─── SIDEBAR ─── */
+.sb-logo {
+  padding: 18px 16px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.sb-logo-txt { font-size: 15px; font-weight: 600; letter-spacing: -.3px; }
+.sb-logo-sub { font-size: 11px; color: var(--txt3); margin-top: 1px; font-family: 'DM Mono', monospace; }
+.sb-section { padding: 14px 10px 4px; font-size: 10px; font-weight: 600; color: var(--txt3); letter-spacing: .1em; text-transform: uppercase; }
+.sb-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 12px; margin: 1px 6px;
+  border-radius: var(--rad); cursor: pointer;
+  font-size: 13px; color: var(--txt2);
+  transition: background .15s, color .15s;
+  border: none; background: none; width: calc(100% - 12px); text-align: left;
+  font-family: inherit;
+}
+.sb-item:hover { background: var(--bg3); color: var(--txt); }
+.sb-item.active { background: var(--bg4); color: var(--txt); }
+.sb-item .ico { font-size: 16px; width: 18px; text-align: center; flex-shrink: 0; }
+.sb-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; margin-left: auto; }
+.sb-spacer { flex: 1; }
+.sb-user {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  display: flex; align-items: center; gap: 9px;
+  font-size: 12px; color: var(--txt2);
+}
+.sb-avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; color: #fff; flex-shrink: 0;
+}
+
+/* ─── TOPBAR ─── */
+.page-title { font-size: 15px; font-weight: 600; }
+.topbar-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 20px;
+  font-size: 11px; font-weight: 500;
+  background: var(--bg3); color: var(--txt2);
+  border: 1px solid var(--line2);
+}
+.chip.green { background: rgba(62,207,142,.12); color: var(--green); border-color: rgba(62,207,142,.25); }
+.chip.amber { background: rgba(246,166,35,.12); color: var(--amber); border-color: rgba(246,166,35,.25); }
+.chip.blue  { background: rgba(79,142,247,.12); color: var(--accent); border-color: rgba(79,142,247,.25); }
+.chip.red   { background: rgba(224,82,82,.12);  color: var(--red);    border-color: rgba(224,82,82,.25); }
+
+/* ─── BUTTONS ─── */
+.btn {
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  padding: 8px 14px; border-radius: var(--rad);
+  cursor: pointer; border: 1px solid var(--line2);
+  background: var(--bg3); color: var(--txt);
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: background .15s, border-color .15s;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--bg4); border-color: var(--line2); }
+.btn-primary { background: var(--accent); color: #fff; border-color: transparent; }
+.btn-primary:hover { background: #3a7de8; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn-ghost { background: none; border-color: transparent; color: var(--txt2); }
+.btn-ghost:hover { background: var(--bg3); color: var(--txt); }
+.btn-danger { background: rgba(224,82,82,.12); color: var(--red); border-color: rgba(224,82,82,.25); }
+.btn-danger:hover { background: rgba(224,82,82,.2); }
+.btn-icon { padding: 5px 7px; border-color: transparent; background: none; color: var(--txt3); }
+.btn-icon:hover { color: var(--txt); background: var(--bg3); }
+
+/* ─── FORMS ─── */
+input, select, textarea {
+  font-family: 'DM Sans', sans-serif; font-size: 13px;
+  background: var(--bg3); color: var(--txt);
+  border: 1px solid var(--line2); border-radius: var(--rad);
+  padding: 8px 11px; outline: none;
+  transition: border-color .15s;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+input::placeholder, textarea::placeholder { color: var(--txt3); }
+select option { background: var(--bg3); }
+.ff { display: flex; flex-direction: column; gap: 5px; }
+.ff label { font-size: 11px; font-weight: 500; color: var(--txt2); text-transform: uppercase; letter-spacing: .06em; }
+.ff input, .ff select, .ff textarea { width: 100%; }
+.fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fgrid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.fspan2 { grid-column: span 2; }
+
+/* ─── CARDS ─── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--rad-lg);
+  padding: 16px 18px;
+}
+.card-title { font-size: 13px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+
+/* ─── STATS ROW ─── */
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap: 10px; margin-bottom: 18px; }
+.stat-card { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--rad-lg); padding: 14px 16px; }
+.stat-val { font-size: 24px; font-weight: 600; font-family: 'DM Mono', monospace; }
+.stat-lbl { font-size: 11px; color: var(--txt2); margin-top: 2px; text-transform: uppercase; letter-spacing: .05em; }
+.stat-sub { font-size: 11px; color: var(--txt3); margin-top: 4px; }
+
+/* ─── TABLE ─── */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th {
+  text-align: left; font-size: 11px; font-weight: 500;
+  color: var(--txt3); padding: 8px 12px;
+  border-bottom: 1px solid var(--line); white-space: nowrap;
+  text-transform: uppercase; letter-spacing: .06em;
+}
+tbody tr { border-bottom: 1px solid var(--line); transition: background .1s; }
+tbody tr:hover { background: var(--bg3); }
+tbody td { padding: 10px 12px; vertical-align: middle; }
+tbody td.mono { font-family: 'DM Mono', monospace; font-size: 12px; }
+
+/* ─── STATUS BADGES ─── */
+.status {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 20px;
+  font-size: 11px; font-weight: 500; white-space: nowrap;
+}
+.s-plan    { background: rgba(79,142,247,.15);  color: var(--accent); }
+.s-active  { background: rgba(62,207,142,.15);  color: var(--green); }
+.s-wait    { background: rgba(246,166,35,.15);   color: var(--amber); }
+.s-done    { background: rgba(255,255,255,.06);  color: var(--txt3); }
+.s-late    { background: rgba(224,82,82,.15);    color: var(--red); }
+.s-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+/* ─── GANTT ─── */
+.gantt-wrap { overflow-x: auto; }
+.gantt-grid { display: grid; min-width: 800px; }
+.gantt-head { display: flex; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 4px; }
+.gantt-label-col { width: 240px; flex-shrink: 0; font-size: 11px; color: var(--txt3); text-transform: uppercase; letter-spacing: .06em; padding: 0 0 0 4px; }
+.gantt-dates { flex: 1; display: flex; }
+.gantt-date-cell { flex: 1; text-align: center; font-size: 10px; font-family: 'DM Mono', monospace; color: var(--txt3); }
+.gantt-date-cell.today { color: var(--accent); font-weight: 600; }
+.gantt-row { display: flex; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); min-height: 38px; position: relative; }
+.gantt-row:hover { background: rgba(255,255,255,.02); }
+.gantt-row-label { width: 240px; flex-shrink: 0; padding: 0 8px 0 4px; }
+.gantt-row-label .proj-id { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--txt3); }
+.gantt-row-label .proj-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.gantt-timeline { flex: 1; position: relative; height: 28px; }
+.gantt-bar {
+  position: absolute; height: 22px; border-radius: 4px;
+  top: 3px; display: flex; align-items: center; padding: 0 8px;
+  font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden;
+  cursor: pointer; transition: filter .15s;
+  min-width: 4px;
+}
+.gantt-bar:hover { filter: brightness(1.15); }
+.gb-plan   { background: linear-gradient(90deg, #3a6fd8, #4f8ef7); color: #fff; }
+.gb-active { background: linear-gradient(90deg, #2ea870, #3ecf8e); color: #0a2e1e; }
+.gb-wait   { background: linear-gradient(90deg, #c07a10, #f6a623); color: #1a1000; }
+.gb-done   { background: var(--bg4); color: var(--txt3); }
+.gb-late   { background: linear-gradient(90deg, #b03030, #e05252); color: #fff; }
+.gantt-today-line {
+  position: absolute; top: 0; bottom: 0; width: 1.5px;
+  background: var(--accent); opacity: .5; pointer-events: none;
+}
+
+/* ─── MODAL ─── */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.65); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100; opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.modal-bg.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--bg2); border: 1px solid var(--line2);
+  border-radius: var(--rad-lg); padding: 22px 24px;
+  width: 560px; max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 60px); overflow-y: auto;
+  transform: translateY(10px); transition: transform .2s;
+}
+.modal-bg.open .modal { transform: translateY(0); }
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.modal-title { font-size: 15px; font-weight: 600; }
+.modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; border-top: 1px solid var(--line); padding-top: 16px; }
+
+/* ─── RESOURCE BARS ─── */
+.res-bar-wrap { display: flex; align-items: center; gap: 10px; }
+.res-bar-track { flex: 1; height: 6px; background: var(--bg4); border-radius: 3px; overflow: hidden; }
+.res-bar-fill { height: 100%; border-radius: 3px; transition: width .4s; }
+.res-pct { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--txt2); min-width: 34px; text-align: right; }
+
+/* ─── WEEK NAV ─── */
+.week-nav { display: flex; align-items: center; gap: 10px; }
+.week-nav span { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--txt2); min-width: 130px; text-align: center; }
+
+/* ─── EMPTY ─── */
+.empty { text-align: center; padding: 48px 20px; color: var(--txt3); }
+.empty-ico { font-size: 36px; margin-bottom: 10px; }
+.empty-txt { font-size: 14px; }
+
+/* ─── MISC ─── */
+.divider { height: 1px; background: var(--line); margin: 14px 0; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.muted { color: var(--txt3); }
+.bold { font-weight: 600; }
+.mono { font-family: 'DM Mono', monospace; }
+.toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.srch { position: relative; }
+.srch input { padding-left: 32px; }
+.srch::before { content: '🔍'; position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 12px; opacity: .4; pointer-events: none; }
+.tag {
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 500; background: var(--bg4); color: var(--txt2);
+}
+.prio-hög   { color: var(--red); }
+.prio-medel { color: var(--amber); }
+.prio-låg   { color: var(--txt3); }
+.progress-wrap { display: flex; align-items: center; gap: 8px; }
+.progress-track { flex: 1; height: 4px; background: var(--bg4); border-radius: 2px; min-width: 50px; }
+.progress-fill { height: 100%; border-radius: 2px; background: var(--green); }
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sb-logo">
+    <div class="sb-logo-txt">⚙️ VerkstadPlan</div>
+    <div class="sb-logo-sub">v1.0 · demo</div>
+  </div>
+  <div class="sb-section">Planering</div>
+  <button class="sb-item active" onclick="nav('dashboard')"><span class="ico">📊</span> Dashboard</button>
+  <button class="sb-item" onclick="nav('gantt')"><span class="ico">📅</span> Gantt-schema</button>
+  <button class="sb-item" onclick="nav('projekt')"><span class="ico">📋</span> Projekt</button>
+  <div class="sb-section">Resurser</div>
+  <button class="sb-item" onclick="nav('personal')"><span class="ico">👷</span> Personal</button>
+  <button class="sb-item" onclick="nav('maskiner')"><span class="ico">🔧</span> Maskiner</button>
+  <div class="sb-section">Rapporter</div>
+  <button class="sb-item" onclick="nav('veckoplan')"><span class="ico">🖨️</span> Veckoplan</button>
+  <button class="sb-item" onclick="nav('statistik')"><span class="ico">📈</span> Statistik</button>
+  <div class="sb-spacer"></div>
+  <div class="sb-user">
+    <div class="sb-avatar">AK</div>
+    <div>
+      <div style="font-size:12px;color:var(--txt)">Admin</div>
+      <div style="font-size:11px;color:var(--txt3)">Verkstad AB</div>
+    </div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <div class="page-title" id="page-title">Dashboard</div>
+    <div class="topbar-right" id="topbar-actions"></div>
+  </div>
+  <div class="content" id="content"></div>
+</div>
+
+</div><!-- /shell -->
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal-bg" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="modal-title"></div>
+      <button class="btn btn-icon" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modal-body"></div>
+    <div class="modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+// DATA
+// ════════════════════════════════════════
+const RESURSER = [
+  {id:'r1', namn:'Erik Lindqvist',    roll:'Svetsare',      farve:'#4f8ef7'},
+  {id:'r2', namn:'Maria Holm',        roll:'Svetsare',      farve:'#7b5ea7'},
+  {id:'r3', namn:'Jonas Berg',        roll:'Montör',        farve:'#3ecf8e'},
+  {id:'r4', namn:'Anna Karlsson',     roll:'CNC-operatör',  farve:'#f6a623'},
+  {id:'r5', namn:'Petter Strand',     roll:'Montör',        farve:'#38bdf8'},
+];
+const MASKINER = [
+  {id:'m1', namn:'Svetsrobot A',  typ:'Svetsning'},
+  {id:'m2', namn:'CNC 1',         typ:'Bearbetning'},
+  {id:'m3', namn:'Plasmaskärare', typ:'Skärning'},
+  {id:'m4', namn:'Bockmaskin',    typ:'Bockning'},
+];
+
+let projects = [
+  {id:'PRJ-001', namn:'Stålkonstruktion hall A',  kund:'Boliden AB',       start:'2026-05-12', slut:'2026-06-10', status:'active', prio:'hög',   timmar:320, resurser:['r1','r2'], maskiner:['m1'], progress:45, notat:'Leverans senast v23'},
+  {id:'PRJ-002', namn:'Transportvagnar x4',       kund:'LKAB',             start:'2026-05-20', slut:'2026-06-05', status:'plan',   prio:'medel', timmar:80,  resurser:['r3'],      maskiner:['m2'], progress:0,  notat:''},
+  {id:'PRJ-003', namn:'Reservdelar pumpstation',  kund:'Vattenfall',       start:'2026-06-02', slut:'2026-06-20', status:'wait',   prio:'låg',   timmar:60,  resurser:['r4'],      maskiner:['m3'], progress:0,  notat:'Väntar på kundorder – offert skickad'},
+  {id:'PRJ-004', namn:'Balk & infästningar',      kund:'NCC',              start:'2026-04-28', slut:'2026-05-22', status:'late',   prio:'hög',   timmar:140, resurser:['r1','r5'], maskiner:['m4'], progress:70, notat:'Försenat – material saknas'},
+  {id:'PRJ-005', namn:'Räcken trappa Kiruna C',   kund:'Intern',           start:'2026-04-10', slut:'2026-05-08', status:'done',   prio:'låg',   timmar:40,  resurser:['r3'],      maskiner:[],     progress:100,notat:''},
+  {id:'PRJ-006', namn:'Lyftanordning kran 3',     kund:'SSAB',             start:'2026-06-10', slut:'2026-07-04', status:'plan',   prio:'hög',   timmar:200, resurser:['r2','r5'], maskiner:['m1','m2'], progress:0, notat:'Ritningar ej klara'},
+];
+
+let nextProjNum = 7;
+
+// ════════════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════════════
+const PAGES = {
+  dashboard, gantt, projekt, personal, maskiner: maskinSida, veckoplan, statistik
+};
+
+function nav(page) {
+  document.querySelectorAll('.sb-item').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(b => {
+    if (b.getAttribute('onclick')?.includes(`'${page}'`)) b.classList.add('active');
+  });
+  PAGES[page]?.();
+}
+
+// ════════════════════════════════════════
+// DASHBOARD
+// ════════════════════════════════════════
+function dashboard() {
+  document.getElementById('page-title').textContent = 'Dashboard';
+  document.getElementById('topbar-actions').innerHTML = `
+    <button class="btn btn-primary btn-sm" onclick="openNyProjekt()">＋ Nytt projekt</button>`;
+
+  const aktiva = projects.filter(p=>p.status==='active').length;
+  const planerade = projects.filter(p=>p.status==='plan').length;
+  const väntar = projects.filter(p=>p.status==='wait').length;
+  const försenade = projects.filter(p=>p.status==='late').length;
+  const klara = projects.filter(p=>p.status==='done').length;
+
+  const upcoming = projects
+    .filter(p=>p.status!=='done')
+    .sort((a,b)=>new Date(a.slut)-new Date(b.slut))
+    .slice(0,5);
+
+  // beläggning denna vecka
+  const today = new Date();
+  const weekStart = new Date(today); weekStart.setDate(today.getDate()-today.getDay()+1);
+  const weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate()+4);
+
+  document.getElementById('content').innerHTML = `
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-val" style="color:var(--green)">${aktiva}</div>
+        <div class="stat-lbl">Aktiva jobb</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" style="color:var(--accent)">${planerade}</div>
+        <div class="stat-lbl">Planerade</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" style="color:var(--amber)">${väntar}</div>
+        <div class="stat-lbl">Väntar order</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" style="color:var(--red)">${försenade}</div>
+        <div class="stat-lbl">Försenade</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" style="color:var(--txt3)">${klara}</div>
+        <div class="stat-lbl">Klara</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+      <div class="card">
+        <div class="card-title">📅 Kommande deadlines</div>
+        ${upcoming.map(p=>`
+          <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
+            <div style="flex:1;min-width:0">
+              <div style="font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.namn}</div>
+              <div style="font-size:11px;color:var(--txt3)">${p.id} · ${p.kund}</div>
+            </div>
+            ${statusBadge(p.status)}
+            <div style="font-size:11px;font-family:'DM Mono',monospace;color:${isLate(p)?'var(--red)':'var(--txt2)'};white-space:nowrap">${fmtDate(p.slut)}</div>
+          </div>`).join('')}
+      </div>
+
+      <div class="card">
+        <div class="card-title">👷 Personalbeläggning (v${getWeekNum(today)})</div>
+        ${RESURSER.map(r => {
+          const jobsThisWeek = projects.filter(p =>
+            p.resurser.includes(r.id) && p.status !== 'done' &&
+            new Date(p.start) <= weekEnd && new Date(p.slut) >= weekStart
+          );
+          const pct = Math.min(100, jobsThisWeek.length * 33);
+          const color = pct>80?'var(--red)':pct>50?'var(--amber)':'var(--green)';
+          return `<div style="padding:7px 0;border-bottom:1px solid var(--line)">
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+              <span style="font-size:12px;font-weight:500">${r.namn}</span>
+              <span style="font-size:11px;color:var(--txt3)">${r.roll}</span>
+            </div>
+            <div class="res-bar-wrap">
+              <div class="res-bar-track"><div class="res-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+              <div class="res-pct">${pct}%</div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔧 Maskinstatus</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+        ${MASKINER.map(m=>{
+          const inUse = projects.filter(p=>p.maskiner.includes(m.id)&&p.status==='active');
+          return `<div style="background:var(--bg3);border-radius:var(--rad);padding:12px">
+            <div style="font-size:12px;font-weight:500;margin-bottom:4px">${m.namn}</div>
+            <div style="font-size:11px;color:var(--txt3);margin-bottom:6px">${m.typ}</div>
+            ${inUse.length
+              ? `<span class="status s-active"><span class="s-dot"></span>Belagd</span>`
+              : `<span class="status s-done">Ledig</span>`}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ════════════════════════════════════════
+// GANTT
+// ════════════════════════════════════════
+let ganttOffset = 0; // weeks from today
+
+function gantt() {
+  document.getElementById('page-title').textContent = 'Gantt-schema';
+  document.getElementById('topbar-actions').innerHTML = `
+    <div class="week-nav">
+      <button class="btn btn-sm" onclick="ganttOffset--;gantt()">‹ Föregående</button>
+      <span id="week-lbl"></span>
+      <button class="btn btn-sm" onclick="ganttOffset++;gantt()">Nästa ›</button>
+    </div>
+    <button class="btn btn-sm" onclick="ganttOffset=0;gantt()">Idag</button>
+    <button class="btn btn-primary btn-sm" onclick="openNyProjekt()">＋ Nytt projekt</button>`;
+
+  const today = new Date();
+  const weekStart = new Date(today);
+  weekStart.setDate(today.getDate() - today.getDay() + 1 + ganttOffset*7);
+  weekStart.setHours(0,0,0,0);
+
+  const days = 28; // 4 weeks
+  const dates = [];
+  for (let i=0;i<days;i++) {
+    const d = new Date(weekStart); d.setDate(weekStart.getDate()+i);
+    dates.push(d);
+  }
+  const endDate = dates[dates.length-1];
+
+  const weekLabel = `V${getWeekNum(weekStart)} – V${getWeekNum(endDate)} · ${weekStart.toLocaleDateString('sv-SE',{month:'short',day:'numeric'})} – ${endDate.toLocaleDateString('sv-SE',{month:'short',day:'numeric'})}`;
+  document.getElementById('content').innerHTML = `
+    <div class="card" style="overflow:hidden;padding:16px 0">
+      <div style="padding:0 18px 10px;display:flex;align-items:center;justify-content:space-between">
+        <div style="font-size:13px;font-weight:600">📅 Schema – ${weekLabel}</div>
+        <div style="display:flex;gap:8px;font-size:11px;color:var(--txt3)">
+          ${['Planerad','Aktiv','Väntar order','Försenad','Klar'].map((l,i)=>`<span class="status ${['s-plan','s-active','s-wait','s-late','s-done'][i]}"><span class="s-dot"></span>${l}</span>`).join('')}
+        </div>
+      </div>
+      <div class="gantt-wrap" style="padding:0 18px">
+        <div class="gantt-head">
+          <div class="gantt-label-col">Projekt</div>
+          <div class="gantt-dates">
+            ${dates.map((d,i)=>{
+              const isToday = d.toDateString()===today.toDateString();
+              const isMon = d.getDay()===1;
+              return `<div class="gantt-date-cell${isToday?' today':''}" style="${isMon?'border-left:1px solid var(--line);':''}">
+                ${isMon?`<div style="color:${isToday?'var(--accent)':'var(--txt2)'};font-size:9px;margin-bottom:1px">V${getWeekNum(d)}</div>`:''}
+                <div>${d.getDate()}/${d.getMonth()+1}</div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+        <div id="gantt-rows"></div>
+      </div>
+    </div>
+  `;
+
+  const totalMs = (days-1) * 86400000;
+  const rows = document.getElementById('gantt-rows');
+
+  const visible = projects.filter(p => {
+    const ps = new Date(p.start), pe = new Date(p.slut);
+    return ps <= endDate && pe >= weekStart;
+  });
+  if (!visible.length) {
+    rows.innerHTML = '<div class="empty"><div class="empty-ico">📭</div><div class="empty-txt">Inga projekt i denna period</div></div>';
+    return;
+  }
+
+  rows.innerHTML = visible.map(p => {
+    const ps = new Date(p.start), pe = new Date(p.slut);
+    const startMs = Math.max(0, ps.getTime()-weekStart.getTime());
+    const endMs   = Math.min(totalMs, pe.getTime()-weekStart.getTime());
+    const left  = Math.max(0,(startMs/totalMs)*100);
+    const width = Math.max(0.5,((endMs-startMs)/totalMs)*100);
+    const gbClass = {plan:'gb-plan',active:'gb-active',wait:'gb-wait',done:'gb-done',late:'gb-late'}[p.status];
+    const todayLeft = ((today.getTime()-weekStart.getTime())/totalMs)*100;
+    return `
+    <div class="gantt-row" onclick="openProjektDetail('${p.id}')">
+      <div class="gantt-row-label">
+        <div class="proj-id">${p.id}</div>
+        <div class="proj-name">${p.namn}</div>
+      </div>
+      <div class="gantt-timeline">
+        ${todayLeft>=0&&todayLeft<=100?`<div class="gantt-today-line" style="left:${todayLeft}%"></div>`:''}
+        <div class="gantt-bar ${gbClass}" style="left:${left}%;width:${width}%" title="${p.namn} · ${fmtDate(p.start)} – ${fmtDate(p.slut)}">
+          ${width>8?p.namn:''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  if (document.getElementById('week-lbl'))
+    document.getElementById('week-lbl').textContent = weekLabel;
+}
+
+// ════════════════════════════════════════
+// PROJEKTLISTA
+// ════════════════════════════════════════
+function projekt() {
+  document.getElementById('page-title').textContent = 'Projekt';
+  document.getElementById('topbar-actions').innerHTML = `
+    <button class="btn btn-sm" onclick="exportProjekt()">↓ Excel</button>
+    <button class="btn btn-primary btn-sm" onclick="openNyProjekt()">＋ Nytt projekt</button>`;
+
+  let filterStatus = '';
+  let searchQ = '';
+
+  function render() {
+    let data = projects;
+    if (filterStatus) data = data.filter(p=>p.status===filterStatus);
+    if (searchQ) data = data.filter(p=>
+      [p.id,p.namn,p.kund].join(' ').toLowerCase().includes(searchQ.toLowerCase())
+    );
+
+    document.getElementById('proj-body').innerHTML = data.length ? data.map(p=>`
+      <tr onclick="openProjektDetail('${p.id}')" style="cursor:pointer">
+        <td class="mono">${p.id}</td>
+        <td><div style="font-weight:500">${p.namn}</div><div style="font-size:11px;color:var(--txt3)">${p.kund}</div></td>
+        <td>${statusBadge(p.status)}</td>
+        <td><span class="prio-${p.prio}">▲ ${p.prio}</span></td>
+        <td class="mono" style="color:var(--txt2)">${fmtDate(p.start)}</td>
+        <td class="mono" style="color:${isLate(p)?'var(--red)':'var(--txt2)'}">${fmtDate(p.slut)}</td>
+        <td>
+          <div class="progress-wrap">
+            <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
+            <span style="font-size:11px;font-family:'DM Mono',monospace;color:var(--txt3);min-width:28px">${p.progress}%</span>
+          </div>
+        </td>
+        <td style="font-size:12px;color:var(--txt2)">${p.timmar}h</td>
+        <td>
+          <button class="btn btn-icon btn-sm" onclick="event.stopPropagation();openEditProjekt('${p.id}')">✏️</button>
+          <button class="btn btn-icon btn-sm" onclick="event.stopPropagation();deleteProjekt('${p.id}')">🗑️</button>
+        </td>
+      </tr>`).join('') : `<tr><td colspan="9"><div class="empty"><div class="empty-ico">📭</div><div class="empty-txt">Inga projekt</div></div></td></tr>`;
+  }
+
+  document.getElementById('content').innerHTML = `
+    <div class="toolbar">
+      <div class="srch"><input type="text" id="proj-search" placeholder="Sök projekt, kund…" style="width:220px" oninput="searchQ=this.value;render()"></div>
+      <select id="proj-filter" onchange="filterStatus=this.value;render()" style="width:160px">
+        <option value="">Alla statusar</option>
+        <option value="active">Aktiv</option>
+        <option value="plan">Planerad</option>
+        <option value="wait">Väntar order</option>
+        <option value="late">Försenad</option>
+        <option value="done">Klar</option>
+      </select>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Nr</th><th>Projekt / Kund</th><th>Status</th><th>Prio</th>
+            <th>Start</th><th>Slut</th><th>Framsteg</th><th>Timmar</th><th></th>
+          </tr></thead>
+          <tbody id="proj-body"></tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  render();
+}
+
+// ════════════════════════════════════════
+// PERSONAL
+// ════════════════════════════════════════
+function personal() {
+  document.getElementById('page-title').textContent = 'Personal';
+  document.getElementById('topbar-actions').innerHTML = '';
+  document.getElementById('content').innerHTML = `
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Namn</th><th>Roll</th><th>Aktiva projekt</th><th>Beläggning</th></tr></thead>
+          <tbody>
+          ${RESURSER.map(r=>{
+            const aktiva=projects.filter(p=>p.resurser.includes(r.id)&&p.status!=='done');
+            const pct=Math.min(100,aktiva.length*33);
+            const color=pct>80?'var(--red)':pct>50?'var(--amber)':'var(--green)';
+            return `<tr>
+              <td><div style="display:flex;align-items:center;gap:9px">
+                <div style="width:30px;height:30px;border-radius:50%;background:${r.farve};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;flex-shrink:0">${r.namn.split(' ').map(n=>n[0]).join('')}</div>
+                <span style="font-weight:500">${r.namn}</span>
+              </div></td>
+              <td style="color:var(--txt2)">${r.roll}</td>
+              <td>${aktiva.map(p=>`<span class="tag" style="margin:2px">${p.id}</span>`).join('')||'<span class="muted">–</span>'}</td>
+              <td>
+                <div class="res-bar-wrap">
+                  <div class="res-bar-track"><div class="res-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+                  <div class="res-pct">${pct}%</div>
+                </div>
+              </td>
+            </tr>`;
+          }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ════════════════════════════════════════
+// MASKINER
+// ════════════════════════════════════════
+function maskinSida() {
+  document.getElementById('page-title').textContent = 'Maskiner';
+  document.getElementById('topbar-actions').innerHTML = '';
+  document.getElementById('content').innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">
+    ${MASKINER.map(m=>{
+      const aktiva=projects.filter(p=>p.maskiner.includes(m.id)&&p.status!=='done');
+      return `<div class="card">
+        <div style="font-size:16px;margin-bottom:6px">🔧</div>
+        <div style="font-size:14px;font-weight:600;margin-bottom:3px">${m.namn}</div>
+        <div style="font-size:12px;color:var(--txt2);margin-bottom:10px">${m.typ}</div>
+        ${aktiva.length
+          ? `<span class="status s-active" style="margin-bottom:8px;display:inline-flex"><span class="s-dot"></span>Belagd – ${aktiva.length} jobb</span>`
+          : `<span class="status s-done" style="margin-bottom:8px;display:inline-flex">Ledig</span>`}
+        ${aktiva.length?`<div class="divider"></div>${aktiva.map(p=>`<div style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--line)">${p.id} – ${p.namn}</div>`).join('')}`:''}
+      </div>`;
+    }).join('')}
+    </div>`;
+}
+
+// ════════════════════════════════════════
+// MODAL – NY / REDIGERA PROJEKT
+// ════════════════════════════════════════
+function openNyProjekt() {
+  const id = `PRJ-${String(nextProjNum).padStart(3,'0')}`;
+  openModal('Nytt projekt', `
+    <div class="fgrid">
+      <div class="ff"><label>Projektnummer</label><input id="m-id" value="${id}" placeholder="PRJ-007"></div>
+      <div class="ff"><label>Projektnamn *</label><input id="m-namn" placeholder="Beskrivning av jobbet"></div>
+      <div class="ff"><label>Kund</label><input id="m-kund" placeholder="Kundnamn"></div>
+      <div class="ff"><label>Status</label>
+        <select id="m-status">
+          <option value="plan">Planerad</option>
+          <option value="active">Aktiv</option>
+          <option value="wait">Väntar på order</option>
+          <option value="late">Försenad</option>
+          <option value="done">Klar</option>
+        </select>
+      </div>
+      <div class="ff"><label>Planerad start *</label><input type="date" id="m-start" value="${today()}"></div>
+      <div class="ff"><label>Planerat slut *</label><input type="date" id="m-slut"></div>
+      <div class="ff"><label>Beräknad tidsåtgång (timmar)</label><input type="number" id="m-timmar" placeholder="0"></div>
+      <div class="ff"><label>Prioritet</label>
+        <select id="m-prio">
+          <option value="medel">Medel</option>
+          <option value="hög">Hög</option>
+          <option value="låg">Låg</option>
+        </select>
+      </div>
+      <div class="ff"><label>Personal</label>
+        <select id="m-res" multiple style="height:90px">
+          ${RESURSER.map(r=>`<option value="${r.id}">${r.namn} (${r.roll})</option>`).join('')}
+        </select>
+      </div>
+      <div class="ff"><label>Maskiner</label>
+        <select id="m-mask" multiple style="height:90px">
+          ${MASKINER.map(m=>`<option value="${m.id}">${m.namn}</option>`).join('')}
+        </select>
+      </div>
+      <div class="ff fspan2"><label>Notat / kommentar</label><textarea id="m-notat" rows="2" placeholder="Fritext…"></textarea></div>
+    </div>
+  `, [
+    {txt:'Avbryt', cls:'btn', fn:'closeModal()'},
+    {txt:'Skapa projekt', cls:'btn btn-primary', fn:'saveNyProjekt()'}
+  ]);
+}
+
+function saveNyProjekt() {
+  const namn = document.getElementById('m-namn').value.trim();
+  const start = document.getElementById('m-start').value;
+  const slut  = document.getElementById('m-slut').value;
+  if (!namn||!start||!slut) { alert('Fyll i namn, start och slut.'); return; }
+  const id = document.getElementById('m-id').value.trim() || `PRJ-${String(nextProjNum).padStart(3,'0')}`;
+  const resurser = [...document.getElementById('m-res').selectedOptions].map(o=>o.value);
+  const maskiner = [...document.getElementById('m-mask').selectedOptions].map(o=>o.value);
+  projects.push({
+    id, namn, kund:document.getElementById('m-kund').value.trim(),
+    start, slut, status:document.getElementById('m-status').value,
+    prio:document.getElementById('m-prio').value,
+    timmar:parseInt(document.getElementById('m-timmar').value)||0,
+    resurser, maskiner, progress:0,
+    notat:document.getElementById('m-notat').value.trim()
+  });
+  nextProjNum++;
+  closeModal();
+  projekt();
+}
+
+function openEditProjekt(id) {
+  const p = projects.find(x=>x.id===id);
+  if (!p) return;
+  openModal(`Redigera ${p.id}`, `
+    <div class="fgrid">
+      <div class="ff"><label>Projektnummer</label><input id="m-id" value="${p.id}"></div>
+      <div class="ff"><label>Projektnamn</label><input id="m-namn" value="${p.namn}"></div>
+      <div class="ff"><label>Kund</label><input id="m-kund" value="${p.kund}"></div>
+      <div class="ff"><label>Status</label>
+        <select id="m-status">
+          ${['plan','active','wait','late','done'].map(s=>`<option value="${s}"${p.status===s?' selected':''}>${{plan:'Planerad',active:'Aktiv',wait:'Väntar order',late:'Försenad',done:'Klar'}[s]}</option>`).join('')}
+        </select>
+      </div>
+      <div class="ff"><label>Start</label><input type="date" id="m-start" value="${p.start}"></div>
+      <div class="ff"><label>Slut</label><input type="date" id="m-slut" value="${p.slut}"></div>
+      <div class="ff"><label>Timmar</label><input type="number" id="m-timmar" value="${p.timmar}"></div>
+      <div class="ff"><label>Prioritet</label>
+        <select id="m-prio">
+          ${['hög','medel','låg'].map(s=>`<option value="${s}"${p.prio===s?' selected':''}>${s.charAt(0).toUpperCase()+s.slice(1)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="ff"><label>Framsteg %</label><input type="number" id="m-prog" value="${p.progress}" min="0" max="100"></div>
+      <div class="ff"><label></label></div>
+      <div class="ff"><label>Personal (Ctrl+klick)</label>
+        <select id="m-res" multiple style="height:90px">
+          ${RESURSER.map(r=>`<option value="${r.id}"${p.resurser.includes(r.id)?' selected':''}>${r.namn} (${r.roll})</option>`).join('')}
+        </select>
+      </div>
+      <div class="ff"><label>Maskiner (Ctrl+klick)</label>
+        <select id="m-mask" multiple style="height:90px">
+          ${MASKINER.map(m=>`<option value="${m.id}"${p.maskiner.includes(m.id)?' selected':''}>${m.namn}</option>`).join('')}
+        </select>
+      </div>
+      <div class="ff fspan2"><label>Notat</label><textarea id="m-notat" rows="2">${p.notat}</textarea></div>
+    </div>
+  `, [
+    {txt:'Avbryt', cls:'btn', fn:'closeModal()'},
+    {txt:'Spara', cls:'btn btn-primary', fn:`saveEditProjekt('${p.id}')`}
+  ]);
+}
+
+function saveEditProjekt(id) {
+  const p = projects.find(x=>x.id===id);
+  if (!p) return;
+  p.namn     = document.getElementById('m-namn').value.trim();
+  p.kund     = document.getElementById('m-kund').value.trim();
+  p.status   = document.getElementById('m-status').value;
+  p.start    = document.getElementById('m-start').value;
+  p.slut     = document.getElementById('m-slut').value;
+  p.timmar   = parseInt(document.getElementById('m-timmar').value)||0;
+  p.prio     = document.getElementById('m-prio').value;
+  p.progress = parseInt(document.getElementById('m-prog').value)||0;
+  p.resurser = [...document.getElementById('m-res').selectedOptions].map(o=>o.value);
+  p.maskiner = [...document.getElementById('m-mask').selectedOptions].map(o=>o.value);
+  p.notat    = document.getElementById('m-notat').value.trim();
+  closeModal();
+  projekt();
+}
+
+function openProjektDetail(id) {
+  const p = projects.find(x=>x.id===id);
+  if (!p) return;
+  const res = RESURSER.filter(r=>p.resurser.includes(r.id));
+  const mask = MASKINER.filter(m=>p.maskiner.includes(m.id));
+  openModal(p.namn, `
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+      <span class="mono" style="color:var(--txt3)">${p.id}</span>
+      ${statusBadge(p.status)}
+      <span class="prio-${p.prio}">▲ ${p.prio}</span>
+    </div>
+    <div class="fgrid" style="margin-bottom:14px">
+      <div><div style="font-size:11px;color:var(--txt3);margin-bottom:2px">KUND</div><div>${p.kund||'–'}</div></div>
+      <div><div style="font-size:11px;color:var(--txt3);margin-bottom:2px">TIDSÅTGÅNG</div><div>${p.timmar}h</div></div>
+      <div><div style="font-size:11px;color:var(--txt3);margin-bottom:2px">START</div><div class="mono">${fmtDate(p.start)}</div></div>
+      <div><div style="font-size:11px;color:var(--txt3);margin-bottom:2px">SLUT</div><div class="mono" style="color:${isLate(p)?'var(--red)':'inherit'}">${fmtDate(p.slut)}</div></div>
+    </div>
+    <div style="margin-bottom:12px">
+      <div style="font-size:11px;color:var(--txt3);margin-bottom:5px">FRAMSTEG</div>
+      <div class="progress-wrap"><div class="progress-track" style="flex:1"><div class="progress-fill" style="width:${p.progress}%"></div></div><span class="mono" style="font-size:13px">${p.progress}%</span></div>
+    </div>
+    ${res.length?`<div style="margin-bottom:12px"><div style="font-size:11px;color:var(--txt3);margin-bottom:5px">PERSONAL</div><div style="display:flex;gap:6px;flex-wrap:wrap">${res.map(r=>`<span style="background:${r.farve}22;color:${r.farve};border:1px solid ${r.farve}44;border-radius:4px;padding:3px 9px;font-size:12px">${r.namn}</span>`).join('')}</div></div>`:''}
+    ${mask.length?`<div style="margin-bottom:12px"><div style="font-size:11px;color:var(--txt3);margin-bottom:5px">MASKINER</div><div style="display:flex;gap:6px;flex-wrap:wrap">${mask.map(m=>`<span class="tag">${m.namn}</span>`).join('')}</div></div>`:''}
+    ${p.notat?`<div><div style="font-size:11px;color:var(--txt3);margin-bottom:5px">NOTAT</div><div style="background:var(--bg3);border-radius:var(--rad);padding:10px;font-size:13px;color:var(--txt2)">${p.notat}</div></div>`:''}
+  `, [
+    {txt:'Stäng', cls:'btn', fn:'closeModal()'},
+    {txt:'Redigera', cls:'btn btn-primary', fn:`closeModal();openEditProjekt('${p.id}')`}
+  ]);
+}
+
+function deleteProjekt(id) {
+  if (!confirm(`Ta bort ${id}?`)) return;
+  projects = projects.filter(p=>p.id!==id);
+  projekt();
+}
+
+// ════════════════════════════════════════
+// VECKOPLAN
+// ════════════════════════════════════════
+let veckaOffset = 0;
+
+function veckoplan() {
+  document.getElementById('page-title').textContent = 'Veckoplan';
+
+  const today = new Date();
+  const base = new Date(today);
+  base.setDate(today.getDate() - (today.getDay()||7) + 1 + veckaOffset*7);
+  base.setHours(0,0,0,0);
+
+  const days = [];
+  for (let i=0;i<5;i++) { const d=new Date(base); d.setDate(base.getDate()+i); days.push(d); }
+  const weekEnd = new Date(base); weekEnd.setDate(base.getDate()+6);
+  const weekNum = getWeekNum(base);
+
+  document.getElementById('topbar-actions').innerHTML = `
+    <button class="btn btn-sm" onclick="veckaOffset--;veckoplan()">‹ Föregående</button>
+    <span style="font-size:13px;color:var(--txt2);font-family:'DM Mono',monospace;min-width:80px;text-align:center">V${weekNum}</span>
+    <button class="btn btn-sm" onclick="veckaOffset++;veckoplan()">Nästa ›</button>
+    <button class="btn btn-sm" onclick="veckaOffset=0;veckoplan()">Denna vecka</button>
+    <button class="btn btn-primary btn-sm" onclick="skrivUtVecka()">🖨️ Skriv ut</button>`;
+
+  // Projekt aktiva denna vecka
+  const aktiva = projects.filter(p =>
+    p.status !== 'done' &&
+    new Date(p.start) <= weekEnd &&
+    new Date(p.slut) >= base
+  ).sort((a,b)=>new Date(a.slut)-new Date(b.slut));
+
+  const dayNames = ['Måndag','Tisdag','Onsdag','Torsdag','Fredag'];
+
+  document.getElementById('content').innerHTML = `
+    <div id="veckoplan-print-area">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+        <div>
+          <div style="font-size:20px;font-weight:700">Veckoplan – V${weekNum}</div>
+          <div style="font-size:13px;color:var(--txt2);margin-top:2px">${fmtDate(base)} – ${fmtDate(weekEnd)}</div>
+        </div>
+        <div style="font-size:12px;color:var(--txt3)">Genererad ${new Date().toLocaleString('sv-SE',{dateStyle:'short',timeStyle:'short'})}</div>
+      </div>
+
+      <!-- PER PERSON -->
+      <div style="margin-bottom:22px">
+        <div style="font-size:11px;font-weight:600;color:var(--txt3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">Personal – vecka ${weekNum}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px">
+          ${RESURSER.map(r => {
+            const mineJobb = aktiva.filter(p=>p.resurser.includes(r.id));
+            return `<div class="card" style="padding:14px 16px">
+              <div style="display:flex;align-items:center;gap:9px;margin-bottom:10px">
+                <div style="width:32px;height:32px;border-radius:50%;background:${r.farve};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0">${r.namn.split(' ').map(n=>n[0]).join('')}</div>
+                <div>
+                  <div style="font-size:13px;font-weight:600">${r.namn}</div>
+                  <div style="font-size:11px;color:var(--txt3)">${r.roll}</div>
+                </div>
+                ${mineJobb.length===0?'<span class="status s-done" style="margin-left:auto">Ledig</span>':''}
+              </div>
+              ${mineJobb.length ? mineJobb.map(p=>`
+                <div style="padding:8px 10px;background:var(--bg3);border-radius:var(--rad);margin-bottom:6px;border-left:3px solid ${{plan:'var(--accent)',active:'var(--green)',wait:'var(--amber)',late:'var(--red)',done:'var(--txt3)'}[p.status]}">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start">
+                    <div>
+                      <div style="font-size:11px;color:var(--txt3);font-family:'DM Mono',monospace">${p.id}</div>
+                      <div style="font-size:13px;font-weight:500;margin-top:1px">${p.namn}</div>
+                    </div>
+                    ${statusBadge(p.status)}
+                  </div>
+                  <div style="font-size:11px;color:var(--txt2);margin-top:5px;display:flex;gap:12px">
+                    <span>🏢 ${p.kund||'–'}</span>
+                    <span>📅 Klart: ${fmtDate(p.slut)}</span>
+                    <span>⏱ ${p.timmar}h</span>
+                  </div>
+                  ${p.notat?`<div style="font-size:11px;color:var(--txt3);margin-top:4px;font-style:italic">${p.notat}</div>`:''}
+                  <div style="margin-top:6px">
+                    <div class="progress-wrap"><div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div><span style="font-size:11px;font-family:'DM Mono',monospace;color:var(--txt3);min-width:28px">${p.progress}%</span></div>
+                  </div>
+                </div>`).join('') : `<div style="font-size:12px;color:var(--txt3);text-align:center;padding:10px 0">Inga schemalagda jobb denna vecka</div>`}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- DAGÖVERSIKT -->
+      <div style="margin-bottom:22px">
+        <div style="font-size:11px;font-weight:600;color:var(--txt3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">Dagöversikt</div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead>
+              <tr>
+                <th style="padding:10px 14px;border-bottom:1px solid var(--line);text-align:left;font-size:11px;color:var(--txt3);text-transform:uppercase;letter-spacing:.06em;background:var(--bg3);width:180px">Projekt</th>
+                ${days.map(d=>{
+                  const isToday = d.toDateString()===today.toDateString();
+                  return `<th style="padding:10px 8px;border-bottom:1px solid var(--line);text-align:center;font-size:11px;color:${isToday?'var(--accent)':'var(--txt3)'};text-transform:uppercase;letter-spacing:.06em;background:var(--bg3)${isToday?';border-top:2px solid var(--accent)':''}">
+                    ${dayNames[days.indexOf(d)]}<br>
+                    <span style="font-family:'DM Mono',monospace;font-size:10px">${d.getDate()}/${d.getMonth()+1}</span>
+                  </th>`;
+                }).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${aktiva.length ? aktiva.map(p=>`
+                <tr style="border-bottom:1px solid var(--line)">
+                  <td style="padding:9px 14px">
+                    <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--txt3)">${p.id}</div>
+                    <div style="font-size:12px;font-weight:500">${p.namn}</div>
+                    <div style="font-size:11px;color:var(--txt3)">${p.kund}</div>
+                  </td>
+                  ${days.map(d=>{
+                    const inRange = new Date(p.start)<=d && new Date(p.slut)>=d;
+                    const bgCol = {plan:'rgba(79,142,247,.12)',active:'rgba(62,207,142,.12)',wait:'rgba(246,166,35,.12)',late:'rgba(224,82,82,.12)',done:'rgba(255,255,255,.04)'}[p.status];
+                    const txtCol = {plan:'var(--accent)',active:'var(--green)',wait:'var(--amber)',late:'var(--red)',done:'var(--txt3)'}[p.status];
+                    return `<td style="padding:9px 8px;text-align:center;background:${inRange?bgCol:''}">
+                      ${inRange?`<span style="color:${txtCol};font-size:16px">●</span>`:''}
+                    </td>`;
+                  }).join('')}
+                </tr>`).join('') : `<tr><td colspan="6" style="padding:30px;text-align:center;color:var(--txt3)">Inga aktiva projekt denna vecka</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VÄNTAR PÅ ORDER -->
+      ${projects.filter(p=>p.status==='wait').length ? `
+      <div>
+        <div style="font-size:11px;font-weight:600;color:var(--amber);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">⏳ Väntar på kundorder</div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead><tr>
+              <th style="padding:8px 14px;border-bottom:1px solid var(--line);text-align:left;font-size:11px;color:var(--txt3);text-transform:uppercase;background:var(--bg3)">Projekt</th>
+              <th style="padding:8px 14px;border-bottom:1px solid var(--line);text-align:left;font-size:11px;color:var(--txt3);text-transform:uppercase;background:var(--bg3)">Kund</th>
+              <th style="padding:8px 14px;border-bottom:1px solid var(--line);text-align:left;font-size:11px;color:var(--txt3);text-transform:uppercase;background:var(--bg3)">Planerad start</th>
+              <th style="padding:8px 14px;border-bottom:1px solid var(--line);text-align:left;font-size:11px;color:var(--txt3);text-transform:uppercase;background:var(--bg3)">Timmar</th>
+              <th style="padding:8px 14px;border-bottom:1px solid var(--line);text-align:left;font-size:11px;color:var(--txt3);text-transform:uppercase;background:var(--bg3)">Kommentar</th>
+            </tr></thead>
+            <tbody>
+              ${projects.filter(p=>p.status==='wait').map(p=>`
+                <tr style="border-bottom:1px solid var(--line)">
+                  <td style="padding:9px 14px"><span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--txt3)">${p.id}</span><br><span style="font-weight:500">${p.namn}</span></td>
+                  <td style="padding:9px 14px;color:var(--txt2)">${p.kund}</td>
+                  <td style="padding:9px 14px;font-family:'DM Mono',monospace;color:var(--txt2)">${fmtDate(p.start)}</td>
+                  <td style="padding:9px 14px;color:var(--txt2)">${p.timmar}h</td>
+                  <td style="padding:9px 14px;color:var(--txt3);font-style:italic">${p.notat||'–'}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>` : ''}
+    </div>
+  `;
+}
+
+function skrivUtVecka() {
+  const area = document.getElementById('veckoplan-print-area').innerHTML;
+  const win = window.open('','_blank','width=1000,height=800');
+  win.document.write(`<!DOCTYPE html><html lang="sv"><head>
+    <meta charset="UTF-8">
+    <title>Veckoplan V${getWeekNum(new Date())}</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+      *{box-sizing:border-box;margin:0;padding:0}
+      body{font-family:'DM Sans',sans-serif;background:#fff;color:#1a1a1a;font-size:13px;padding:24px 28px}
+      .card{background:#f8f8f7;border:1px solid #e0e0d8;border-radius:8px;padding:14px 16px}
+      .status{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500}
+      .s-dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+      .s-active{background:#d4f5e6;color:#1a6e42}
+      .s-plan{background:#deeafd;color:#1a3d8a}
+      .s-wait{background:#fdefd4;color:#7a4a00}
+      .s-late{background:#fdd4d4;color:#7a1a1a}
+      .s-done{background:#ebebeb;color:#666}
+      .progress-wrap{display:flex;align-items:center;gap:8px}
+      .progress-track{flex:1;height:4px;background:#e0e0d8;border-radius:2px}
+      .progress-fill{height:100%;border-radius:2px;background:#2ea870}
+      table{width:100%;border-collapse:collapse}
+      th,td{padding:8px 12px;border-bottom:1px solid #e0e0d8;text-align:left}
+      thead th{background:#f0f0ec;font-size:11px;color:#666;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+      @media print{
+        body{padding:12mm 14mm}
+        .card{break-inside:avoid}
+        @page{size:A4;margin:10mm}
+      }
+    </style>
+  </head><body>${area}</body></html>`);
+  win.document.close();
+  setTimeout(()=>win.print(), 600);
+}
+
+// ════════════════════════════════════════
+// STATISTIK
+// ════════════════════════════════════════
+function statistik() {
+  document.getElementById('page-title').textContent = 'Statistik & historik';
+  document.getElementById('topbar-actions').innerHTML = `
+    <button class="btn btn-sm" onclick="exportStatistik()">↓ Exportera rapport</button>`;
+
+  const alla = projects;
+  const klara = alla.filter(p=>p.status==='done');
+  const försenade = alla.filter(p=>p.status==='late'||isLate(p));
+  const totTimmar = alla.reduce((s,p)=>s+p.timmar, 0);
+
+  // Kunder
+  const perKund = {};
+  alla.forEach(p=>{
+    if (!p.kund) return;
+    if (!perKund[p.kund]) perKund[p.kund]={jobb:0,timmar:0,aktiva:0,klara:0};
+    perKund[p.kund].jobb++;
+    perKund[p.kund].timmar+=p.timmar;
+    if (p.status==='done') perKund[p.kund].klara++;
+    else if (p.status!=='done') perKund[p.kund].aktiva++;
+  });
+  const kundRanking = Object.entries(perKund).sort((a,b)=>b[1].jobb-a[1].jobb);
+
+  // Status-fördelning
+  const statusCount = {active:0,plan:0,wait:0,late:0,done:0};
+  alla.forEach(p=>{ if(statusCount[p.status]!==undefined) statusCount[p.status]++; });
+
+  // Resurser
+  const perRes = {};
+  RESURSER.forEach(r=>{ perRes[r.id]={namn:r.namn,roll:r.roll,farve:r.farve,jobb:0,timmar:0}; });
+  alla.forEach(p=>{ p.resurser.forEach(rid=>{ if(perRes[rid]){perRes[rid].jobb++;perRes[rid].timmar+=p.timmar/Math.max(1,p.resurser.length);} }); });
+  const resRanking = Object.values(perRes).sort((a,b)=>b.jobb-a.jobb);
+
+  // Maskiner
+  const perMask = {};
+  MASKINER.forEach(m=>{ perMask[m.id]={namn:m.namn,typ:m.typ,jobb:0}; });
+  alla.forEach(p=>{ p.maskiner.forEach(mid=>{ if(perMask[mid]) perMask[mid].jobb++; }); });
+
+  // Prioritetsfördelning
+  const prioCount = {hög:0,medel:0,låg:0};
+  alla.forEach(p=>{ if(prioCount[p.prio]!==undefined) prioCount[p.prio]++; });
+
+  const maxKundJobb = Math.max(...kundRanking.map(([,v])=>v.jobb), 1);
+  const maxResJobb = Math.max(...resRanking.map(r=>r.jobb), 1);
+
+  document.getElementById('content').innerHTML = `
+    <!-- KPI rad -->
+    <div class="stats-row" style="margin-bottom:18px">
+      <div class="stat-card">
+        <div class="stat-val">${alla.length}</div>
+        <div class="stat-lbl">Totalt projekt</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" style="color:var(--green)">${klara.length}</div>
+        <div class="stat-lbl">Avslutade</div>
+        <div class="stat-sub">${alla.length?Math.round(klara.length/alla.length*100):0}% av alla</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" style="color:var(--red)">${försenade.length}</div>
+        <div class="stat-lbl">Försenade</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">${totTimmar}</div>
+        <div class="stat-lbl">Planerade timmar</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">${Object.keys(perKund).length}</div>
+        <div class="stat-lbl">Kunder</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+
+      <!-- STATUS FÖRDELNING -->
+      <div class="card">
+        <div class="card-title">📊 Statusfördelning</div>
+        ${Object.entries({active:'Aktiv',plan:'Planerad',wait:'Väntar order',late:'Försenad',done:'Klar'}).map(([k,lbl])=>{
+          const count = statusCount[k]||0;
+          const pct = alla.length?Math.round(count/alla.length*100):0;
+          const color = {active:'var(--green)',plan:'var(--accent)',wait:'var(--amber)',late:'var(--red)',done:'var(--txt3)'}[k];
+          return `<div style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+              <span style="font-size:12px">${lbl}</span>
+              <span style="font-size:12px;font-family:'DM Mono',monospace;color:var(--txt2)">${count} st &nbsp; ${pct}%</span>
+            </div>
+            <div class="res-bar-track"><div class="res-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+          </div>`;
+        }).join('')}
+      </div>
+
+      <!-- KUNDER -->
+      <div class="card">
+        <div class="card-title">🏢 Kunder – antal jobb</div>
+        ${kundRanking.length ? kundRanking.map(([kund,v])=>`
+          <div style="margin-bottom:9px">
+            <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+              <span style="font-size:12px;font-weight:500">${kund}</span>
+              <span style="font-size:11px;color:var(--txt2);font-family:'DM Mono',monospace">${v.jobb} jobb · ${v.timmar}h</span>
+            </div>
+            <div class="res-bar-track"><div class="res-bar-fill" style="width:${Math.round(v.jobb/maxKundJobb*100)}%;background:var(--accent)"></div></div>
+          </div>`).join('') : '<div class="muted" style="font-size:12px">Inga kunder registrerade</div>'}
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+
+      <!-- PERSONALBELASTNING -->
+      <div class="card">
+        <div class="card-title">👷 Personalbelastning – totalt</div>
+        ${resRanking.map(r=>`
+          <div style="padding:8px 0;border-bottom:1px solid var(--line)">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+              <div style="width:24px;height:24px;border-radius:50%;background:${r.farve};display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;flex-shrink:0">${r.namn.split(' ').map(n=>n[0]).join('')}</div>
+              <span style="font-size:12px;font-weight:500;flex:1">${r.namn}</span>
+              <span style="font-size:11px;color:var(--txt3);font-family:'DM Mono',monospace">${r.jobb} jobb</span>
+            </div>
+            <div class="res-bar-wrap">
+              <div class="res-bar-track"><div class="res-bar-fill" style="width:${Math.round(r.jobb/maxResJobb*100)}%;background:${r.farve}"></div></div>
+              <div class="res-pct" style="font-size:11px">${Math.round(r.timmar)}h</div>
+            </div>
+          </div>`).join('')}
+      </div>
+
+      <!-- MASKINER + PRIO -->
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div class="card-title">🔧 Maskinutnyttjande</div>
+          <div class="card" style="padding:0;overflow:hidden;border:none;background:none">
+            ${Object.values(perMask).sort((a,b)=>b.jobb-a.jobb).map(m=>`
+              <div style="padding:7px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
+                <div><div style="font-size:12px;font-weight:500">${m.namn}</div><div style="font-size:11px;color:var(--txt3)">${m.typ}</div></div>
+                <span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--txt2)">${m.jobb} jobb</span>
+              </div>`).join('')}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">▲ Prioritetsfördelning</div>
+          ${[['hög','var(--red)'],['medel','var(--amber)'],['låg','var(--txt3)']].map(([p,c])=>`
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)">
+              <span style="font-size:12px;color:${c};font-weight:500">▲ ${p.charAt(0).toUpperCase()+p.slice(1)}</span>
+              <span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--txt2)">${prioCount[p]} st</span>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <!-- PROJEKTTABELL -->
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:14px 18px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600">📋 Alla projekt – historik</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Nr</th><th>Projekt</th><th>Kund</th><th>Status</th>
+            <th>Start</th><th>Slut</th><th>Timmar</th><th>Framsteg</th>
+          </tr></thead>
+          <tbody>
+            ${alla.sort((a,b)=>new Date(b.start)-new Date(a.start)).map(p=>`
+              <tr onclick="openProjektDetail('${p.id}')" style="cursor:pointer">
+                <td class="mono">${p.id}</td>
+                <td style="font-weight:500">${p.namn}</td>
+                <td style="color:var(--txt2)">${p.kund||'–'}</td>
+                <td>${statusBadge(p.status)}</td>
+                <td class="mono" style="color:var(--txt2)">${fmtDate(p.start)}</td>
+                <td class="mono" style="color:${isLate(p)?'var(--red)':'var(--txt2)'}">${fmtDate(p.slut)}</td>
+                <td style="color:var(--txt2)">${p.timmar}h</td>
+                <td>
+                  <div class="progress-wrap">
+                    <div class="progress-track"><div class="progress-fill" style="width:${p.progress}%"></div></div>
+                    <span style="font-size:11px;font-family:'DM Mono',monospace;color:var(--txt3);min-width:28px">${p.progress}%</span>
+                  </div>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function exportStatistik() {
+  const wb = XLSX.utils.book_new();
+
+  // Projekt
+  const ph = ['Nr','Projekt','Kund','Status','Prioritet','Start','Slut','Timmar','Framsteg %'];
+  const pr = projects.map(p=>[p.id,p.namn,p.kund,p.status,p.prio,p.start,p.slut,p.timmar,p.progress]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([ph,...pr]), 'Projekt');
+
+  // Per kund
+  const perKund={};
+  projects.forEach(p=>{if(!p.kund)return;if(!perKund[p.kund]){perKund[p.kund]={jobb:0,timmar:0};}perKund[p.kund].jobb++;perKund[p.kund].timmar+=p.timmar;});
+  const kh=['Kund','Antal jobb','Totalt timmar'];
+  const kr=Object.entries(perKund).sort((a,b)=>b[1].jobb-a[1].jobb).map(([k,v])=>[k,v.jobb,v.timmar]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([kh,...kr]), 'Per kund');
+
+  // Per person
+  const perRes={};
+  RESURSER.forEach(r=>{perRes[r.id]={namn:r.namn,roll:r.roll,jobb:0,timmar:0};});
+  projects.forEach(p=>{p.resurser.forEach(rid=>{if(perRes[rid]){perRes[rid].jobb++;perRes[rid].timmar+=Math.round(p.timmar/Math.max(1,p.resurser.length));}});});
+  const rh=['Namn','Roll','Antal jobb','Timmar'];
+  const rr=Object.values(perRes).sort((a,b)=>b.jobb-a.jobb).map(r=>[r.namn,r.roll,r.jobb,r.timmar]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([rh,...rr]), 'Per person');
+
+  XLSX.writeFile(wb, `statistik_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+
+// ════════════════════════════════════════
+// EXPORT
+// ════════════════════════════════════════
+function exportProjekt() {
+  const headers = ['Nr','Projektnamn','Kund','Status','Prioritet','Start','Slut','Timmar','Framsteg %','Notat'];
+  const rows = projects.map(p=>[p.id,p.namn,p.kund,p.status,p.prio,p.start,p.slut,p.timmar,p.progress,p.notat]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers,...rows]), 'Projekt');
+  XLSX.writeFile(wb, `verkstadsplan_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+
+// ════════════════════════════════════════
+// MODAL ENGINE
+// ════════════════════════════════════════
+function openModal(title, body, btns=[]) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = body;
+  document.getElementById('modal-footer').innerHTML = btns.map(b=>
+    `<button class="${b.cls}" onclick="${b.fn}">${b.txt}</button>`
+  ).join('');
+  document.getElementById('modal-bg').classList.add('open');
+}
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modal-bg')) return;
+  document.getElementById('modal-bg').classList.remove('open');
+}
+
+// ════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════
+function statusBadge(s) {
+  const map = {plan:'s-plan',active:'s-active',wait:'s-wait',done:'s-done',late:'s-late'};
+  const lbl = {plan:'Planerad',active:'Aktiv',wait:'Väntar order',done:'Klar',late:'Försenad'};
+  return `<span class="status ${map[s]}"><span class="s-dot"></span>${lbl[s]}</span>`;
+}
+function fmtDate(d) {
+  if (!d) return '–';
+  return new Date(d).toLocaleDateString('sv-SE',{day:'numeric',month:'short',year:'numeric'});
+}
+function isLate(p) {
+  return p.status==='late' || (p.status!=='done' && new Date(p.slut) < new Date());
+}
+function today() { return new Date().toISOString().slice(0,10); }
+function getWeekNum(d) {
+  const dt = new Date(d); dt.setHours(0,0,0,0);
+  dt.setDate(dt.getDate()+3-(dt.getDay()+6)%7);
+  const w = new Date(dt.getFullYear(),0,4);
+  return 1+Math.round(((dt-w)/86400000-3+(w.getDay()+6)%7)/7);
+}
+
+// ════════════════════════════════════════
+// BOOT
+// ════════════════════════════════════════
+dashboard();
+</script>
+</body>
+</html>
